@@ -1,0 +1,143 @@
+<div class="flex flex-row items-center justify-between p-4">
+  <h1 class="text-2xl font-bold text-primary">Gestione Personale</h1>
+  <p-button (onClick)="openCreateDialog()" icon="pi pi-plus" label="Nuovo operatore" />
+</div>
+
+<his-tabella-staff (modificaRuolo)="openEditDialog($event)" />
+
+<p-dialog
+  [(visible)]="showCreateDialog"
+  [modal]="true"
+  [style]="{ width: '28rem' }"
+  header="Nuovo operatore"
+>
+  <form (submit)="onCreateSubmit()" [formGroup]="nuovoOperatore">
+    <div class="flex flex-col gap-4 p-2">
+      <div class="flex flex-col gap-1">
+        <label for="username">Nome utente:</label>
+        <input
+          [invalid]="checkFormControl(nuovoOperatore, 'username')"
+          formControlName="username"
+          id="username"
+          pInputText
+          type="text"
+        />
+        @if (nuovoOperatore.get('username')?.pending) {
+          <p-message severity="info" variant="simple">Verifica disponibilità in corso...</p-message>
+        }
+        @if (checkFormControl(nuovoOperatore, 'username')) {
+          @if (checkFormControlError(nuovoOperatore, 'username', 'required')) {
+            <p-message severity="error" variant="simple">
+              Il campo 'nome utente' è obbligatorio.
+            </p-message>
+          }
+          @if (checkFormControlError(nuovoOperatore, 'username', 'minlength')) {
+            <p-message severity="error" variant="simple">
+              Il nome utente deve contenere almeno
+              {{ checkFormControlError(nuovoOperatore, 'username', 'minlength').requiredLength }} caratteri.
+            </p-message>
+          }
+          @if (checkFormControlError(nuovoOperatore, 'username', 'pattern')) {
+            <p-message severity="error" variant="simple">
+              Il nome utente non può contenere spazi.
+            </p-message>
+          }
+          @if (checkFormControlError(nuovoOperatore, 'username', 'usernameTaken')) {
+            <p-message severity="error" variant="simple">
+              Questo nome utente è già in uso.
+            </p-message>
+          }
+        }
+      </div>
+      <div class="flex flex-col gap-1">
+        <label for="password">Password:</label>
+        <p-password
+          [feedback]="false"
+          [invalid]="checkFormControl(nuovoOperatore, 'password')"
+          [toggleMask]="true"
+          formControlName="password"
+          id="password"
+        />
+        @if (checkFormControl(nuovoOperatore, 'password')) {
+          @if (checkFormControlError(nuovoOperatore, 'password', 'required')) {
+            <p-message severity="error" variant="simple">
+              Il campo 'password' è obbligatorio.
+            </p-message>
+          }
+          @if (checkFormControlError(nuovoOperatore, 'password', 'minlength')) {
+            <p-message severity="error" variant="simple">
+              La password deve contenere almeno
+              {{ checkFormControlError(nuovoOperatore, 'password', 'minlength').requiredLength }} caratteri.
+            </p-message>
+          }
+        }
+      </div>
+      <div class="flex flex-col gap-1">
+        <label for="role">Ruolo:</label>
+        <p-select
+          appendTo="body"
+          [invalid]="checkFormControl(nuovoOperatore, 'role')"
+          [options]="roleOptions"
+          formControlName="role"
+          id="role"
+          optionLabel="desc"
+          optionValue="code"
+        />
+        @if (checkFormControl(nuovoOperatore, 'role')) {
+          @if (checkFormControlError(nuovoOperatore, 'role', 'required')) {
+            <p-message severity="error" variant="simple">
+              Il campo 'ruolo' è obbligatorio.
+            </p-message>
+          }
+        }
+      </div>
+    </div>
+    <div class="flex flex-row justify-end gap-3 pt-4">
+      <p-button
+        (onClick)="showCreateDialog.set(false)"
+        label="Annulla"
+        severity="secondary"
+        type="button"
+        variant="outlined"
+      />
+      <p-button label="Crea" type="submit" />
+    </div>
+  </form>
+</p-dialog>
+
+<p-dialog
+  [(visible)]="showEditDialog"
+  [modal]="true"
+  [style]="{ width: '24rem' }"
+  header="Modifica ruolo — {{ editingStaff()?.username }}"
+>
+  <form (submit)="onEditSubmit()" [formGroup]="modificaRuolo">
+    <div class="flex flex-col gap-1 p-2">
+      <label for="editRole">Ruolo:</label>
+      <p-select
+        appendTo="body"
+        [invalid]="checkFormControl(modificaRuolo, 'role')"
+        [options]="roleOptions"
+        formControlName="role"
+        id="editRole"
+        optionLabel="desc"
+        optionValue="code"
+      />
+      @if (checkFormControl(modificaRuolo, 'role')) {
+        @if (checkFormControlError(modificaRuolo, 'role', 'required')) {
+          <p-message severity="error" variant="simple">Il campo 'ruolo' è obbligatorio.</p-message>
+        }
+      }
+    </div>
+    <div class="flex flex-row justify-end gap-3 pt-4">
+      <p-button
+        (onClick)="showEditDialog.set(false)"
+        label="Annulla"
+        severity="secondary"
+        type="button"
+        variant="outlined"
+      />
+      <p-button label="Salva" type="submit" />
+    </div>
+  </form>
+</p-dialog>
