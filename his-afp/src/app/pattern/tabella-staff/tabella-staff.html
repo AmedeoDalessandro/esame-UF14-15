@@ -1,0 +1,50 @@
+<p-table [value]="staffManager.staffList()" dataKey="id" [rowHover]="true">
+  <ng-template #header>
+    <tr>
+      <th pSortableColumn="username">
+        Nome utente
+        <p-sortIcon field="username" />
+      </th>
+      <th pSortableColumn="role">
+        Ruolo
+        <p-sortIcon field="role" />
+      </th>
+      <th>Stato</th>
+      <th>Azioni</th>
+    </tr>
+  </ng-template>
+  <ng-template #body let-staff>
+    <tr>
+      <td>{{ staff.username }}</td>
+      <td>
+        <p-tag severity="info" [value]="roleLabel(staff.role)" />
+      </td>
+      <td>
+        <div class="flex items-center gap-2">
+          <p-toggle-switch
+            [ngModel]="staff.isActive"
+            (onChange)="onToggleActive(staff, $event.checked)"
+          />
+          <p-tag
+            [severity]="staff.isActive ? 'success' : 'danger'"
+            [value]="staff.isActive ? 'Attivo' : 'Disattivo'"
+          />
+        </div>
+      </td>
+      <td>
+        <p-button
+          (onClick)="modificaRuolo.emit(staff)"
+          icon="pi pi-pencil"
+          label="Cambia ruolo"
+          size="small"
+          variant="outlined"
+        />
+      </td>
+    </tr>
+  </ng-template>
+  <ng-template #emptymessage>
+    <tr>
+      <td colspan="4">Nessun operatore presente.</td>
+    </tr>
+  </ng-template>
+</p-table>
