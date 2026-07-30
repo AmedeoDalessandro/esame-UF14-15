@@ -116,6 +116,7 @@ Allinterno della cartella `docs/` sono presenti documenti dettagliati riguardant
 
 - Documentazione delle API: [docs/API.md](docs/API.md)
 - Struttura del Database: [docs/DATABASE.md](docs/DATABASE.md)
+- Migrazione architetturale (UF14): [docs/MIGRAZIONE-ARCHITETTURALE.md](docs/MIGRAZIONE-ARCHITETTURALE.md)
 
 # Contribuire
 
