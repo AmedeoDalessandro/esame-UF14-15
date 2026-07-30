@@ -1,0 +1,11 @@
+<div class="flex flex-row items-center justify-between p-4">
+  <h1 class="text-2xl font-bold text-primary">Monitor Dimessi (Ultime 24h)</h1>
+  <p-button
+    (onClick)="dimessiManager.fetchDimessi()"
+    icon="pi pi-refresh"
+    label="Aggiorna"
+    variant="outlined"
+  />
+</div>
+
+<his-tabella-dimessi />
