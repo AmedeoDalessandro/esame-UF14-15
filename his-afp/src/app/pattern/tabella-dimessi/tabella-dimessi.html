@@ -1,0 +1,41 @@
+<p-table
+  [value]="dimessiManager.dimessi()"
+  dataKey="braccialetto"
+  sortField="dataOraDimissione"
+  [sortOrder]="-1"
+  [rowHover]="true"
+>
+  <ng-template #header>
+    <tr>
+      <th pSortableColumn="braccialetto">
+        Braccialetto
+        <p-sortIcon field="braccialetto" />
+      </th>
+      <th pSortableColumn="cognome">
+        Paziente
+        <p-sortIcon field="cognome" />
+      </th>
+      <th pSortableColumn="dataOraIngresso">
+        Ingresso
+        <p-sortIcon field="dataOraIngresso" />
+      </th>
+      <th pSortableColumn="dataOraDimissione">
+        Dimissione
+        <p-sortIcon field="dataOraDimissione" />
+      </th>
+    </tr>
+  </ng-template>
+  <ng-template #body let-dimesso>
+    <tr>
+      <td>{{ dimesso.braccialetto }}</td>
+      <td>{{ dimesso.cognome }} {{ dimesso.nome }}</td>
+      <td>{{ dimesso.dataOraIngresso | date: 'dd/MM/yyyy HH:mm' }}</td>
+      <td>{{ dimesso.dataOraDimissione | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
+    </tr>
+  </ng-template>
+  <ng-template #emptymessage>
+    <tr>
+      <td colspan="4">Nessun paziente dimesso nelle ultime 24 ore.</td>
+    </tr>
+  </ng-template>
+</p-table>
