@@ -1,6 +1,6 @@
 # UF14 - Migrazione Architetturale
 
-Documentazione per l'esame UF14. Branch: `migrazione/task-1`.
+Documentazione per l'esame UF14. Task 1 sul branch `migrazione/task-1`, task 2 sul branch `migrazione/task-2` (creato a partire da `migrazione/task-1`).
 
 ## Task 1: Isolamento Infrastrutturale
 
@@ -138,3 +138,85 @@ Se dovessi portare questa architettura su scala più grande, le cose che cambier
 - per variabili come `APP_ENV`/`APP_VERSION`, che ora vengono passate al deploy dei container, in un sistema più maturo userei un servizio di feature flag (es. Unleash) per cambiare comportamento a runtime senza dover rifare il deploy.
 
 Non le ho implementate perché vanno oltre quello che abbiamo visto a lezione (Docker Compose + NGINX), ma mi sembrava giusto scriverle qui visto che la traccia lo chiedeva esplicitamente.
+
+## Task 2 (opzionale): Cambio di Binario delle API
+
+Branch: `migrazione/task-2`, creato da `migrazione/task-1` (serve la segregazione di rete della task 1, il backend deve comunque stare solo sulla `backend-net`).
+
+### Cosa ho fatto
+
+Nel `docker-compose.yml` il servizio `backend` unico è diventato due servizi separati, `backend-blue` e `backend-green` (container `sio-backend-blue` e `sio-backend-green`). Sono identici: stesso Dockerfile, stesse variabili d'ambiente, entrambi collegati alla `backend-net` e allo stesso `db`. Non ho toccato il codice del backend: le due istanze sono solo due copie in esecuzione contemporaneamente, non due versioni diverse del codice (per la task andava bene così, l'obiettivo era dimostrare lo switch del traffico).
+
+Per far scegliere al gateway quale istanza usare senza dover modificare `default.conf` (che ha tre blocchi server, uno per prod/test/svi, tutti con la loro `location /api/`), ho creato un file a parte, `gateway/upstream-backend.conf`:
+
+```nginx
+upstream backend_active {
+    server sio-backend-blue:3000;
+}
+```
+
+e in `default.conf` ho sostituito le tre righe `proxy_pass http://sio-backend:3000;` con `proxy_pass http://backend_active;`. Così tutti e tre gli ambienti puntano allo stesso upstream, e per spostare il traffico basta cambiare quell'unica riga nel file `upstream-backend.conf` e ricaricare nginx, senza toccare nient'altro. Il file viene letto automaticamente perché tutta la cartella `gateway/` è già montata dentro il container in `/etc/nginx/conf.d/`.
+
+### Come si fa lo switch
+
+```bash
+# 1. modificare gateway/upstream-backend.conf, cambiare la riga server con:
+#    server sio-backend-green:3000;
+# 2. ricaricare nginx dentro il container gateway
+docker exec sio-gateway nginx -s reload
+```
+
+`nginx -s reload` non riavvia il container e non chiude le connessioni in corso: nginx legge la nuova configurazione, apre nuovi worker con quella e lascia che i vecchi worker finiscano le richieste che stavano già gestendo. Per questo lo switch non causa downtime.
+
+### Test che ho fatto
+
+Con lo stack su (entrambi i backend attivi, gateway che punta a blue di default):
+
+**Verificare che di default giri su blue.** Ho fermato green e controllato che l'API continuasse a rispondere:
+
+```bash
+docker stop sio-backend-green
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost/api/health
+# 200 -> il traffico non passava da green, quindi il default è davvero blue
+docker start sio-backend-green
+```
+
+**Switch a caldo, controllando che non ci siano richieste fallite.** Ho lanciato un loop di curl ogni 0.2 secondi e, mentre girava, ho cambiato l'upstream e ricaricato nginx:
+
+```bash
+for i in $(seq 1 25); do
+  curl -s -o /dev/null -w "%{http_code} " http://localhost/api/health
+  sleep 0.2
+done
+# in mezzo, da un altro terminale:
+#   sed -i 's/sio-backend-blue/sio-backend-green/' gateway/upstream-backend.conf
+#   docker exec sio-gateway nginx -s reload
+```
+
+Risultato: 25 richieste, tutte `200`, nessuna fallita durante il cambio.
+
+**Verificare che il traffico sia davvero passato a green.** Stessa idea di prima ma al contrario: ho fermato blue e controllato che l'API rispondesse ancora:
+
+```bash
+docker stop sio-backend-blue
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost/api/health
+# 200 -> con blue spento il servizio funziona lo stesso, quindi sta usando green
+docker start sio-backend-blue
+```
+
+### Rollback
+
+Per tornare a blue la procedura è identica, al contrario:
+
+```bash
+# gateway/upstream-backend.conf -> server sio-backend-blue:3000;
+docker exec sio-gateway nginx -s reload
+```
+
+Anche qui l'ho verificato fermando green dopo il rollback: l'API rispondeva comunque `200`, quindi il traffico era tornato su blue. Il rollback è istantaneo quanto lo switch in avanti, perché è la stessa identica operazione (cambiare una riga + reload).
+
+### Riflessione: se green scrive nel DB e poi si fa rollback, il dato rimane?
+
+Sì, rimane. Blue e green sono due processi diversi ma puntano allo stesso identico database (`db`, stesso volume `pg_data`). Il gateway decide solo quale delle due istanze riceve le richieste HTTP: non ha nessun controllo su cosa è già stato scritto nel database. Se mentre gira green viene salvato un accesso o modificato un paziente, quella riga resta nel DB anche dopo aver rispostato il traffico su blue, perché blue legge dallo stesso database e quindi la vede.
+
+Questo in pratica vuol dire che il rollback del gateway è un rollback del codice, non dei dati. Se green ha un bug che fa crashare il processo, il rollback risolve subito il problema perché blue torna a rispondere. Ma se il bug di green è più subdolo, tipo salva un valore sbagliato senza crashare, tornare a blue non cancella quel dato sbagliato: bisognerebbe accorgersene e sistemarlo a mano (o ripristinare un backup del database), perché il rollback a livello di gateway non tocca il database. È lo stesso discorso che viene fatto nella task 3 (che non ho svolto) a proposito del "dilemma del database".
